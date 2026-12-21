@@ -28,16 +28,7 @@ a{color:var(--ac)}textarea{width:100%;height:70px;background:var(--card);color:v
 <header><h1>🚌 Vilniaus viešasis transportas</h1><div class="sub">Įrankis entuziastams: autobusai ir troleibusai, garažo numeriai, koordinatės, stotelės, tvarkaraščiai</div></header>
 <nav id="nav"></nav>
 <main>
-<div class="card" id="load">
-<div class="row"><b>Duomenys</b><span class="mu" id="stat"></span></div>
-<div class="row" style="margin-top:8px">
-<input type="file" id="f" multiple accept=".txt,.zip,.csv">
-<a class="btn" href="https://stops.lt/vilnius/gps_full.txt" target="_blank" rel="noopener">gps_full.txt ↗</a>
-<a class="btn" href="https://www.stops.lt/vilnius/vilnius/gtfs.zip" target="_blank" rel="noopener">gtfs.zip ↗</a>
-<a class="btn" href="https://files.mobilitydatabase.org/mdb-1044/mdb-1044-202612200015/mdb-1044-202612200015.zip" target="_blank" rel="noopener">Mobility DB GTFS ↗</a></div>
-<div class="mu" style="font-size:13px;margin:8px 0 4px">Duomenys kraunami automatiškai iš stops.lt (GPS kas 10 s, GTFS kartą per parą). Jei serveris nepasiekiamas, rodomas įterptas pavyzdys; failus galite įkelti ir patys.</div>
-<textarea id="ta" placeholder="Įklijuokite gps_full.txt turinį…"></textarea>
-<button class="btn" id="go" style="margin-top:6px">Įkelti įklijuotą</button></div>
+<div class="mu" id="stat" style="margin-bottom:8px">Kraunama…</div>
 <section id="v"></section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/fflate/0.8.2/umd/index.js"></script>
@@ -90,15 +81,13 @@ async function loadGtfs(buf){const z=fflate.unzipSync(new Uint8Array(buf),{filte
  const L=tb('stop_times.txt'),h=csv(L[0]),ti=h.indexOf('trip_id'),si=h.indexOf('stop_id'),di=h.indexOf('departure_time');
  for(let i=1;i<L.length;i++){const c=L[i].split(',');(g.idx[c[si]]=g.idx[c[si]]||[]).push([c[ti],c[di]])}
  G=g;$('#stat').textContent=V.length+' transporto priemonių · '+g.stops.length+' stotelių';render()}
-$('#f').onchange=async e=>{for(const f of e.target.files){try{if(/\.zip$/i.test(f.name))await loadGtfs(await f.arrayBuffer());else parseGps(await f.text())}catch(x){alert('Nepavyko perskaityti '+f.name+': '+x.message)}}render()};
-$('#go').onclick=()=>{if($('#ta').value.trim()){parseGps($('#ta').value);render()}};
 function nav(){$('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k==tab?'on':''}" data-k="${k}">${n}</button>`).join('');
  $('#nav').onclick=e=>{const k=e.target.dataset.k;if(k){tab=k;render()}}}
 const pill=v=>`<span class="pill ${v.t}">${H(v.r)}</span>`;
 const dl=v=>v.d==null?'–':(v.d>0?'+':'')+Math.round(v.d/60*10)/10+' min';
 function match(v,q){q=q.trim().toLowerCase();return!q||v.r.toLowerCase()==q||v.n==q||v.h.toLowerCase().includes(q)}
 function render(){nav();const el=$('#v');
- if(tab=='map'){el.innerHTML=`<div class="row" style="margin-bottom:8px"><input id="q" placeholder="Maršrutas, garažo nr. arba kryptis" value="${H(flt)}"><label><input type="checkbox" id="ss" ${showSt?'checked':''}> stotelės${G?'':' (reikia gtfs.zip)'}</label><button class="btn" id="zi">＋</button><button class="btn" id="zo">－</button><button class="btn" id="fi">Pritaikyti</button></div><canvas id="cv"></canvas><div class="card" id="info" style="margin-top:10px">Spustelėkite transporto priemonę žemėlapyje. <span class="mu">Mėlyna – autobusai, raudona – troleibusai; trikampio smaigalys rodo azimutą.</span></div>`;
+ if(tab=='map'){el.innerHTML=`<div class="row" style="margin-bottom:8px"><input id="q" placeholder="Maršrutas, garažo nr. arba kryptis" value="${H(flt)}"><label><input type="checkbox" id="ss" ${showSt?'checked':''}> stotelės${G?'':' (kraunama…)'}</label><button class="btn" id="zi">＋</button><button class="btn" id="zo">－</button><button class="btn" id="fi">Pritaikyti</button></div><canvas id="cv"></canvas><div class="card" id="info" style="margin-top:10px">Spustelėkite transporto priemonę žemėlapyje. <span class="mu">Mėlyna – autobusai, raudona – troleibusai; trikampio smaigalys rodo azimutą.</span></div>`;
   $('#q').oninput=e=>{flt=e.target.value;draw()};$('#ss').onchange=e=>{showSt=e.target.checked;draw()};
   $('#zi').onclick=()=>{vw.sc*=1.5;draw()};$('#zo').onclick=()=>{vw.sc/=1.5;draw()};$('#fi').onclick=()=>{fit=1;draw()};bindMap();draw()}
  else if(tab=='list'){el.innerHTML=`<div class="card"><input id="q" placeholder="Filtras: maršrutas, garažo nr., kryptis" value="${H(flt)}" style="width:100%"><div class="sc" id="tb"></div></div>`;$('#q').oninput=e=>{flt=e.target.value;list()};list()}
@@ -109,7 +98,7 @@ function render(){nav();const el=$('#v');
   $('#ser').innerHTML='<table><tr><th>Serija</th><th>Tipas</th><th>Linijoje</th><th>Maršrutai</th><th>Kodai</th></tr>'+Object.values(s).sort((a,b)=>a.t.localeCompare(b.t)||a.b-b.b).map(x=>`<tr><td>${x.b}–${x.b+99}</td><td>${x.t=='T'?'Troleibusas':'Autobusas'}</td><td>${x.n}</td><td>${[...x.r].sort(nat).join(', ')}</td><td>${[...x.k].join(' ')}</td></tr>`).join('')+'</table>'}
  else if(tab=='rt'){const m={};V.forEach(v=>{const x=m[v.t+v.r]=m[v.t+v.r]||{t:v.t,r:v.r,v:[],h:new Set()};x.v.push(v);x.h.add(v.h)});
   el.innerHTML='<div class="card sc"><table><tr><th>Maršr.</th><th>Linijoje</th><th>Vid. greitis</th><th>Galinės</th><th>Garažo nr.</th></tr>'+Object.values(m).sort((a,b)=>a.t.localeCompare(b.t)||nat(a.r,b.r)).map(x=>`<tr><td>${pill(x)}</td><td>${x.v.length}</td><td>${Math.round(x.v.reduce((a,v)=>a+v.s,0)/x.v.length)} km/h</td><td>${[...x.h].map(H).join(' ↔ ')}</td><td>${x.v.map(v=>v.n).sort(nat).join(', ')}</td></tr>`).join('')+'</table></div>'}
- else if(tab=='stp'){if(!G){el.innerHTML='<div class="card">Stotelėms ir tvarkaraščiams pasirinkite <b>gtfs.zip</b> aukščiau (stops.lt arba Mobility Database failas). Rodoma: stotelių koordinatės, kodai, išvykimo laikai pagal maršrutus ir dienos tipą.</div>';return}
+ else if(tab=='stp'){if(!G){el.innerHTML='<div class="card">Stotelių ir tvarkaraščių duomenys kraunami, palaukite kelias sekundes…</div>';return}
   const d=new Date(),ds=d.toISOString().slice(0,10);el.innerHTML=`<div class="card"><div class="row"><input id="q" placeholder="Stotelės pavadinimas" style="flex:1"><input type="date" id="dt" value="${ds}"></div><div id="res"></div></div><div id="sch"></div>`;
   const f=()=>{const q=$('#q').value.trim().toLowerCase();if(q.length<2){$('#res').innerHTML='';return}
    const r=G.stops.filter(s=>(s.stop_name||'').toLowerCase().includes(q)||s.stop_id==q||s.stop_code==q).slice(0,30);
@@ -144,8 +133,8 @@ function pick(e){const c=$('#cv'),r=c.getBoundingClientRect(),px=e.clientX-r.lef
  for(const v of c._vs||[]){const[a,b]=scr(v.x,v.y,...c._d),d=Math.hypot(a-px,b-py);if(d<bd){bd=d;best=v}}
  sel=best;draw();$('#info').innerHTML=best?`${pill(best)} <b>${best.n}</b> → ${H(best.h)}<br><span class="mu">${best.s} km/h · azimutas ${best.a}° · nuokrypis ${dl(best)} · kodai ${H(best.k)} · ${hms(best.w)}<br>${best.y.toFixed(5)}, ${best.x.toFixed(5)}${best.g?' · '+H(best.g):''}</span>`:'Nieko nepasirinkta.'}
 addEventListener('resize',draw);matchMedia('(prefers-color-scheme:dark)').onchange=draw;
-parseGps(SAMPLE);render();
-async function live(){try{const r=await fetch('/api/gps');if(!r.ok)throw 0;parseGps(await r.text(),!0);if(tab=='list')list();else if(tab=='rt'||tab=='st')render();$('#stat').textContent+=' · atnaujinta '+new Date().toLocaleTimeString('lt')}catch(e){}}
+render();
+async function live(){try{const r=await fetch('/api/gps');if(!r.ok)throw 0;parseGps(await r.text(),!0);if(tab=='list')list();else if(tab=='rt'||tab=='st')render();$('#stat').textContent+=' · atnaujinta '+new Date().toLocaleTimeString('lt')}catch(e){if(!V.length)$('#stat').textContent='Nepavyko gauti duomenų, bandoma dar kartą…'}}
 live();setInterval(live,10000);
 fetch('/api/gtfs.zip').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(loadGtfs).catch(()=>{});
 </script></body></html>
