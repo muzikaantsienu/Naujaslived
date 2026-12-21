@@ -1,0 +1,8 @@
+{
+  "name": "vilnius-transport-live-map",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Vilniaus autobusų ir troleibusų GPS bei GTFS duomenų žemėlapis",
+  "scripts": {"start": "node server.js"},
+  "engines": {"node": ">=20"}
+}
