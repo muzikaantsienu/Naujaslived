@@ -28,7 +28,7 @@ function unzip(buf, want) {
     const name = buf.toString('utf8', p + 46, p + 46 + nl).split('/').pop(); p += 46 + nl + el + cl;
     if (!want.includes(name)) continue;
     const ds = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28), raw = buf.subarray(ds, ds + cs);
-    out[name] = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8');
+    out[name] = { m, raw };
   }
   return out;
 }
@@ -37,6 +37,28 @@ function cells(l) {
   const o = []; let c = '', q = 0;
   for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { o.push(c); c = ''; } else c += ch; }
   o.push(c); return o;
+}
+const text = e => e ? (e.m === 8 ? zlib.inflateRawSync(e.raw) : e.raw).toString('utf8') : '';
+// didelius failus skaitome dalimis, kad neužimtų visos atminties
+async function eachBig(e, f) {
+  if (!e) return;
+  let src = [e.raw];
+  if (e.m === 8) { src = zlib.createInflateRaw(); src.end(e.raw); }
+  const dec = new (require('string_decoder').StringDecoder)('utf8'); let rest = '', ix = null;
+  const line = l => {
+    l = l.replace(/\r$/, ''); if (!l) return;
+    if (!ix) { ix = {}; cells(l.replace(/^\ufeff/, '')).forEach((k, i) => ix[k.trim()] = i); return; }
+    f(cells(l), ix);
+  };
+  for await (const chunk of src) {
+    const a = (rest + dec.write(chunk)).split('\n'); rest = a.pop();
+    for (const l of a) line(l);
+  }
+  line(rest + dec.end());
+}
+function ints() { // augantis Int32 masyvas
+  let a = new Int32Array(65536), n = 0;
+  return { push(v) { if (n === a.length) { const b = new Int32Array(n * 2); b.set(a); a = b; } a[n++] = v; }, get length() { return n; }, get: () => a.subarray(0, n) };
 }
 function each(t, f) {
   if (!t) return;
@@ -85,34 +107,34 @@ async function build(k) {
     if (!buf) throw err;
     const z = unzip(buf, ['agency.txt', 'stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt', 'calendar.txt', 'calendar_dates.txt', 'shapes.txt']);
     const d = { stops: [], sIx: {}, routes: {}, trips: [], tIx: {}, cal: {}, exc: {}, shapes: {}, rTrips: {} };
-    each(z['stops.txt'], (c, x) => { d.sIx[c[x.stop_id]] = d.stops.length; d.stops.push([c[x.stop_id], c[x.stop_code] || '', c[x.stop_name], +c[x.stop_lat], +c[x.stop_lon]]); });
-    const ag = {}; each(z['agency.txt'], (c, x) => { ag[c[x.agency_id] || ''] = c[x.agency_name] || ''; });
-    each(z['routes.txt'], (c, x) => { d.routes[c[x.route_id]] = [c[x.route_id], c[x.route_short_name] || '', c[x.route_long_name] || '', +c[x.route_type], c[x.route_color] || '', ag[c[x.agency_id] || ''] || '']; });
-    each(z['trips.txt'], (c, x) => {
+    each(text(z['stops.txt']), (c, x) => { d.sIx[c[x.stop_id]] = d.stops.length; d.stops.push([c[x.stop_id], c[x.stop_code] || '', c[x.stop_name], +c[x.stop_lat], +c[x.stop_lon]]); });
+    const ag = {}; each(text(z['agency.txt']), (c, x) => { ag[c[x.agency_id] || ''] = c[x.agency_name] || ''; });
+    each(text(z['routes.txt']), (c, x) => { d.routes[c[x.route_id]] = [c[x.route_id], c[x.route_short_name] || '', c[x.route_long_name] || '', +c[x.route_type], c[x.route_color] || '', ag[c[x.agency_id] || ''] || '']; });
+    each(text(z['trips.txt']), (c, x) => {
       const i = d.trips.length; d.tIx[c[x.trip_id]] = i;
       d.trips.push({ id: c[x.trip_id], r: c[x.route_id], h: c[x.trip_headsign] || '', s: c[x.service_id], sh: x.shape_id === undefined ? '' : c[x.shape_id] });
       (d.rTrips[c[x.route_id]] = d.rTrips[c[x.route_id]] || []).push(i);
     });
-    each(z['calendar.txt'], (c, x) => { d.cal[c[x.service_id]] = { s: c[x.start_date], e: c[x.end_date], d: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].map(k => c[x[k]] === '1') }; });
-    each(z['calendar_dates.txt'], (c, x) => { (d.exc[c[x.date]] = d.exc[c[x.date]] || {})[c[x.service_id]] = c[x.exception_type]; });
+    each(text(z['calendar.txt']), (c, x) => { d.cal[c[x.service_id]] = { s: c[x.start_date], e: c[x.end_date], d: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].map(k => c[x[k]] === '1') }; });
+    each(text(z['calendar_dates.txt']), (c, x) => { (d.exc[c[x.date]] = d.exc[c[x.date]] || {})[c[x.service_id]] = c[x.exception_type]; });
     const sp = {};
-    each(z['shapes.txt'], (c, x) => { (sp[c[x.shape_id]] = sp[c[x.shape_id]] || []).push([+c[x.shape_pt_sequence], +c[x.shape_pt_lat], +c[x.shape_pt_lon]]); });
+    await eachBig(z['shapes.txt'], (c, x) => { (sp[c[x.shape_id]] = sp[c[x.shape_id]] || []).push([+c[x.shape_pt_sequence], +c[x.shape_pt_lat], +c[x.shape_pt_lon]]); });
     for (const k in sp) { const a = sp[k].sort((p, q) => p[0] - q[0]), f = []; for (const r of a) f.push(+r[1].toFixed(5), +r[2].toFixed(5)); d.shapes[k] = f; }
-    const A = [], B = [], C = [], tS = new Int32Array(d.trips.length).fill(-1), tE = new Int32Array(d.trips.length);
+    const A = ints(), B = ints(), C = ints(), tS = new Int32Array(d.trips.length).fill(-1), tE = new Int32Array(d.trips.length);
     let last = -1;
-    each(z['stop_times.txt'], (c, x) => {
+    await eachBig(z['stop_times.txt'], (c, x) => {
       const ti = d.tIx[c[x.trip_id]], si = d.sIx[c[x.stop_id]]; if (ti === undefined || si === undefined) return;
       let t = sec(c[x.departure_time]); if (t < 0) t = sec(c[x.arrival_time]);
       const i = A.length; A.push(ti); B.push(si); C.push(t);
       if (ti !== last) { if (last >= 0) tE[last] = i; if (tS[ti] < 0) tS[ti] = i; last = ti; }
     });
     if (last >= 0) tE[last] = A.length;
-    const N = A.length, cnt = new Int32Array(d.stops.length + 1);
-    for (let i = 0; i < N; i++) cnt[B[i] + 1]++;
+    const a = A.get(), b = B.get(), c = C.get(), N = a.length, cnt = new Int32Array(d.stops.length + 1);
+    for (let i = 0; i < N; i++) cnt[b[i] + 1]++;
     for (let i = 0; i < d.stops.length; i++) cnt[i + 1] += cnt[i];
     const pos = cnt.slice(), dT = new Int32Array(N), dM = new Int32Array(N);
-    for (let i = 0; i < N; i++) { const k = pos[B[i]]++; dT[k] = A[i]; dM[k] = C[i]; }
-    Object.assign(d, { cnt, dT, dM, sB: Int32Array.from(B), sC: Int32Array.from(C), tS, tE });
+    for (let i = 0; i < N; i++) { const k = pos[b[i]]++; dT[k] = a[i]; dM[k] = c[i]; }
+    Object.assign(d, { cnt, dT, dM, sB: b, sC: c, tS, tE });
     SRC[k].db = d; console.log('GTFS ' + k + ' paruoštas:', d.stops.length, 'stotelių,', d.trips.length, 'reisų,', N, 'stojimų');
   } catch (e) { console.error('GTFS ' + k + ' klaida:', e.message); if (!SRC[k].db) setTimeout(() => ensure(k), 60000); }
 }
@@ -199,4 +221,4 @@ http.createServer(async (req, res) => {
     }
     res.writeHead(404); res.end('Nerasta');
   } catch (e) { res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Šaltinis nepasiekiamas: ' + e.message); }
-}).listen(PORT, () => { console.log('Veikia: ' + PORT); ensure('v'); setInterval(() => { for (const k in SRC) if (SRC[k].db) chain = chain.then(() => build(k)); }, 12 * 3600 * 1000); });
+}).listen(PORT, () => { console.log('Veikia: ' + PORT); ensure('v'); setInterval(() => { for (const k in SRC) if (SRC[k].db) { if (k === 'v') chain = chain.then(() => build(k)); else SRC[k].db = null; } /* kitus perkraus, kai prireiks */ }, 12 * 3600 * 1000); });
