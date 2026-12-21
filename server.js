@@ -27,8 +27,8 @@ const getGtfs = () => refresh('gtfs', GTFS_TTL, async () => {
   let err; for (const u of GTFS_URLS) { try { return await grab(u); } catch (e) { err = e; } } throw err;
 });
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
-const PUB = path.join(__dirname, 'public');
+// index.html ieškomas ir šaknyje, ir public/ aplanke
+const INDEX = [path.join(__dirname, 'index.html'), path.join(__dirname, 'public', 'index.html')].find(f => fs.existsSync(f));
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -46,10 +46,10 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'public, max-age=3600' });
       res.end(buf); return;
     }
-    let p = url.pathname === '/' ? '/index.html' : url.pathname;
-    const f = path.normalize(path.join(PUB, p));
-    if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end('Nerasta'); return; }
-    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
-    fs.createReadStream(f).pipe(res);
+    if ((url.pathname === '/' || url.pathname === '/index.html') && INDEX) {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      fs.createReadStream(INDEX).pipe(res); return;
+    }
+    res.writeHead(404); res.end('Nerasta');
   } catch (e) { res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Šaltinis nepasiekiamas: ' + e.message); }
 }).listen(PORT, () => { console.log('Veikia: ' + PORT); getGtfs().catch(() => {}); });
