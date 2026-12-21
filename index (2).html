@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8"><title>Vilniaus transportas gyvai</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚌%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{--card:#fff;--tx:#1b1f24;--mu:#6a7380;--bd:#d9dde3;--bus:#1a6fe0;--tro:#d93a2f}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--card:#1c2027;--tx:#e8ebef;--mu:#9099a6;--bd:#2d333c;--bus:#4d93ff;--tro:#ff5f52}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx)}
+#map{position:fixed;inset:0;z-index:0}
+#bar{position:fixed;z-index:1000;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:520px;margin:auto;background:var(--card);border-radius:14px;box-shadow:0 2px 12px #0004;padding:8px}
+#bar input[type=search]{width:100%;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:10px 12px;font:inherit}
+.row{display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on.A{background:var(--bus);color:#fff;border-color:var(--bus)}.chip.on.T{background:var(--tro);color:#fff;border-color:var(--tro)}.chip.on.S{background:#0b7a5a;color:#fff;border-color:#0b7a5a}
+#st{font-size:12px;color:var(--mu);margin-left:auto}
+#sheet{position:fixed;z-index:1000;left:0;right:0;bottom:0;max-width:520px;margin:auto;background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -2px 16px #0005;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));max-height:55vh;overflow:auto}
+#sheet.h{display:none}
+.pill{display:inline-block;min-width:40px;text-align:center;padding:2px 9px;border-radius:8px;color:#fff;font-weight:800;font-size:18px}.pill.A{background:var(--bus)}.pill.T{background:var(--tro)}
+.top{display:flex;align-items:center;gap:10px}.dest{flex:1;font-weight:600;font-size:16px}
+.x{border:0;background:none;color:var(--mu);font-size:26px;line-height:1;cursor:pointer}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px}.g div span{display:block;color:var(--mu);font-size:12px}.g div b{font-size:19px}
+.g .w{grid-column:1/3}.g .w b{font-size:15px;font-variant-numeric:tabular-nums}
+.t{display:inline-block;margin:2px 4px 2px 0;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;font-variant-numeric:tabular-nums}
+.dep{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd)}.dep b{min-width:44px}.dep span:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
+.vm{position:relative;width:34px;height:34px}.vm i{position:absolute;inset:0}
+.vm i::before{content:"";position:absolute;left:11px;top:-2px;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid var(--c)}
+.vm b{position:absolute;inset:6px;border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;font:800 10px system-ui;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px #0006}
+.vm.A{--c:#1a6fe0}.vm.T{--c:#d93a2f}.vm.sel b{outline:3px solid #ffd400;transform:scale(1.15)}
+</style></head><body>
+<div id="map"></div>
+<div id="bar"><input type="search" id="q" placeholder="Maršrutas, garažo nr. arba kryptis…" autocomplete="off">
+<div class="row"><button class="chip on A" id="cA">Autobusai</button><button class="chip on T" id="cT">Troleibusai</button><button class="chip on S" id="cS">Stotelės</button><span id="st">Kraunama…</span></div></div>
+<div id="sheet" class="h"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fflate/0.8.2/umd/index.js"></script>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let V=[],G=null,sel=null,follow=0,q='',on={A:1,T:1,S:1},fitted=0,fetched=0;
+const M=new Map(),map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([54.6872,25.2797],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sg=L.layerGroup().addTo(map),lg=L.layerGroup().addTo(map);
+function csv(l){const o=[];let c='',s=0;for(const ch of l){if(ch=='"')s=!s;else if(ch==','&&!s){o.push(c);c=''}else c+=ch}o.push(c);return o}
+const hms=s=>[s/3600|0,(s/60|0)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
+const dl=v=>v.d==null?'–':(v.d>0?'+':'')+Math.round(v.d/6)/10+' min';
+function parse(t){const L=t.trim().split(/\r?\n/),h=csv(L[0]),i=n=>h.indexOf(n),m={t:i('Transportas'),r:i('Marsrutas'),n:i('MasinosNumeris'),x:i('Ilguma'),y:i('Platuma'),s:i('Greitis'),a:i('Azimutas'),d:i('NuokrypisSekundemis'),k:i('MasinosTipas'),h:i('KryptiesPavadinimas'),g:i('ReisoIdGTFS'),w:i('MatavimoLaikas')};
+ return L.slice(1).map(l=>{const c=csv(l),g=k=>m[k]<0?'':c[m[k]];let x=+g('x'),y=+g('y');if(x>1000){x/=1e6;y/=1e6}
+ return{t:g('t')[0]=='T'?'T':'A',r:g('r'),n:g('n'),x,y,s:+g('s'),a:+g('a'),d:g('d')===''?null:+g('d'),k:g('k'),h:g('h'),g:g('g'),w:+g('w')}}).filter(v=>v.x&&v.y)}
+const key=v=>v.t+v.n,ok=v=>{if(!on[v.t])return 0;const s=q.trim().toLowerCase();return!s||v.r.toLowerCase()==s||v.n==s||v.h.toLowerCase().includes(s)};
+const icon=v=>L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="vm ${v.t}${key(v)==sel?' sel':''}"><i style="transform:rotate(${v.a}deg)"></i><b>${E(v.r)}</b></div>`});
+function draw(){const vs=V.filter(ok),keep=new Set();
+ if(!fitted&&vs.length){fitted=1;map.fitBounds(L.latLngBounds(vs.map(v=>[v.y,v.x])),{padding:[30,30]})}
+ for(const v of vs){const k=key(v);keep.add(k);let m=M.get(k);if(!m){m=L.marker([v.y,v.x],{icon:icon(v)}).on('click',()=>pick(k)).addTo(lg);M.set(k,m)}else{m.setLatLng([v.y,v.x]);m.setIcon(icon(v))}m.setZIndexOffset(k==sel?1000:0)}
+ for(const[k,m]of M)if(!keep.has(k)){lg.removeLayer(m);M.delete(k)}
+ sg.clearLayers();if(G&&on.S&&map.getZoom()>=15){const b=map.getBounds();for(const s of G.stops){const x=+s.stop_lon,y=+s.stop_lat;if(b.contains([y,x]))L.circleMarker([y,x],{radius:6,weight:2,color:'#0b7a5a',fillColor:'#fff',fillOpacity:1}).on('click',()=>stop(s)).addTo(sg)}}
+ if(sel)sheet()}
+function pick(k){sel=k;follow=0;sheet();draw()}
+function sheet(){const v=V.find(x=>key(x)==sel),el=$('#sheet');if(!v){return}
+ el.className='';el.innerHTML=`<div class="top"><span class="pill ${v.t}">${E(v.r)}</span><div class="dest">→ ${E(v.h)||'–'}</div><button class="x" onclick="closeS()">×</button></div>
+<div class="g"><div><span>Garažo numeris</span><b>${E(v.n)}</b></div><div><span>Greitis</span><b>${v.s} km/h</b></div>
+<div><span>Kryptis (azimutas)</span><b>${v.a}°</b></div><div><span>Nuokrypis nuo grafiko</span><b>${dl(v)}</b></div>
+<div class="w"><span>Koordinatės</span><b>${v.y.toFixed(6)}, ${v.x.toFixed(6)}</b></div>
+<div><span>Tipo kodai</span><b>${E(v.k)||'–'}</b></div><div><span>Matavimo laikas</span><b>${hms(v.w)}</b></div>
+<div class="w"><span>Reisas (GTFS)</span><b style="font-size:12px">${E(v.g)||'–'}</b></div></div>
+<div class="row"><button class="chip ${follow?'on S':''}" onclick="follow=!follow;sheet();if(follow)map.setView([${v.y},${v.x}],Math.max(map.getZoom(),15))">📍 Sekti</button><button class="chip" onclick="navigator.clipboard&&navigator.clipboard.writeText('${v.y.toFixed(6)}, ${v.x.toFixed(6)}')">Kopijuoti koordinates</button></div>`}
+function closeS(){sel=null;follow=0;$('#sheet').className='h';draw()}
+function active(sid,ds){const k=ds.replace(/-/g,''),e=G.exc[k]&&G.exc[k][sid];if(e==1)return 1;if(e==2)return 0;const c=G.cal[sid];if(!c)return 1;if(k<c.start_date||k>c.end_date)return 0;return c[['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(ds+'T12:00').getDay()]]=='1'}
+function stop(s){sel=null;draw();const ds=new Date().toLocaleDateString('sv'),now=new Date().toLocaleTimeString('sv'),r=[];
+ (G.idx[s.stop_id]||[]).forEach(([tr,t])=>{const T=G.trips[tr];if(!T||!t||t<now||!active(T.service_id,ds))return;const R=G.routes[T.route_id]||{};r.push([t,R.route_short_name||T.route_id,T.trip_headsign||''])});
+ r.sort((a,b)=>a[0]<b[0]?-1:1);const el=$('#sheet');el.className='';
+ el.innerHTML=`<div class="top"><div class="dest">🚏 ${E(s.stop_name)} <span style="color:var(--mu);font-weight:400;font-size:13px">${E(s.stop_code||'')}</span></div><button class="x" onclick="closeS()">×</button></div>
+<div style="color:var(--mu);font-size:13px;margin:4px 0">${(+s.stop_lat).toFixed(6)}, ${(+s.stop_lon).toFixed(6)} · artimiausi išvykimai</div>`+(r.slice(0,12).map(x=>`<div class="dep"><b>${E(x[1])}</b><span>${E(x[2])}</span><span>${x[0].slice(0,5)}</span></div>`).join('')||'<div style="color:var(--mu)">Šiandien daugiau išvykimų nėra.</div>')}
+async function loadGtfs(buf){const z=fflate.unzipSync(new Uint8Array(buf),{filter:f=>/^(stops|routes|trips|stop_times|calendar|calendar_dates)\.txt$/.test(f.name)});
+ const tb=n=>z[n]?fflate.strFromU8(z[n]).replace(/^\ufeff/,'').split(/\r?\n/).filter(Boolean):[];
+ const rows=n=>{const L=tb(n);if(!L.length)return[];const h=csv(L[0]);return L.slice(1).map(l=>{const c=csv(l),o={};h.forEach((k,i)=>o[k]=c[i]);return o})};
+ const g={stops:rows('stops.txt'),routes:{},trips:{},cal:{},exc:{},idx:{}};
+ rows('routes.txt').forEach(r=>g.routes[r.route_id]=r);rows('trips.txt').forEach(r=>g.trips[r.trip_id]=r);
+ rows('calendar.txt').forEach(r=>g.cal[r.service_id]=r);rows('calendar_dates.txt').forEach(r=>(g.exc[r.date]=g.exc[r.date]||{})[r.service_id]=r.exception_type);
+ const L=tb('stop_times.txt'),h=csv(L[0]),ti=h.indexOf('trip_id'),si=h.indexOf('stop_id'),di=h.indexOf('departure_time');
+ for(let i=1;i<L.length;i++){const c=L[i].split(',');(g.idx[c[si]]=g.idx[c[si]]||[]).push([c[ti],c[di]])}
+ G=g;draw()}
+function status(){$('#st').textContent=V.length?V.length+' vnt. · '+new Date().toLocaleTimeString('lt',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Nepavyko gauti duomenų…'}
+async function live(){try{const r=await fetch('/api/gps');if(!r.ok)throw 0;V=parse(await r.text());status();draw();
+ if(follow&&sel){const v=V.find(x=>key(x)==sel);if(v)map.panTo([v.y,v.x])}}catch(e){status()}}
+$('#q').oninput=e=>{q=e.target.value;draw();if(q&&e.isTrusted){const vs=V.filter(ok);if(vs.length&&vs.length<60)map.fitBounds(L.latLngBounds(vs.map(v=>[v.y,v.x])),{padding:[40,40],maxZoom:15})}};
+for(const[id,k]of[['cA','A'],['cT','T'],['cS','S']])$('#'+id).onclick=e=>{on[k]=!on[k];e.target.classList.toggle('on',!!on[k]);draw()};
+map.on('moveend',draw);map.on('dragstart',()=>{follow=0});
+live();setInterval(live,10000);
+fetch('/api/gtfs.zip').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(loadGtfs).catch(()=>{});
+</script></body></html>
