@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8"><title>Vilniaus viešasis transportas – entuziastams</title>
+<meta name="claude:search" content="Vilniaus autobusų ir troleibusų tyrinėjimo įrankis entuziastams: transporto priemonių koordinatės žemėlapyje, garažo (parko) numeriai, maršrutai, kryptys, nuokrypis nuo grafiko, stotelės ir tvarkaraščiai iš GTFS. Primena stops.lt ir tracker tipo puslapius.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚌%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f6f8;--card:#fff;--tx:#1b1f24;--mu:#6a7380;--bd:#d9dde3;--bus:#1a6fe0;--tro:#d93a2f;--ac:#0b7a5a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12151a;--card:#1c2027;--tx:#e8ebef;--mu:#9099a6;--bd:#2d333c;--bus:#5aa0ff;--tro:#ff6b5e;--ac:#3ecf9e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12151a;--card:#1c2027;--tx:#e8ebef;--mu:#9099a6;--bd:#2d333c;--bus:#5aa0ff;--tro:#ff6b5e;--ac:#3ecf9e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 16px 6px}h1{margin:0;font-size:20px}.sub{color:var(--mu);font-size:13px}
+nav{z-index:1000!important;display:flex;gap:6px;overflow-x:auto;padding:8px 16px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:7px 14px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+main{padding:8px 16px 40px;max-width:1100px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+input,select{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;max-width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:600}
+tr.c{cursor:pointer}tr.c:hover{background:var(--bg)}
+.pill{display:inline-block;min-width:34px;text-align:center;padding:1px 7px;border-radius:6px;color:#fff;font-weight:700}.A{background:var(--bus)}.T{background:var(--tro)}
+canvas{width:100%;height:60vh;min-height:320px;border:1px solid var(--bd);border-radius:12px;background:var(--card);touch-action:none;display:block}
+.mu{color:var(--mu)}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.big{font-size:26px;font-weight:700}
+.t{display:inline-block;margin:2px 4px 2px 0;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;font-variant-numeric:tabular-nums}
+a{color:var(--ac)}textarea{width:100%;height:70px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px}
+#map{height:65vh;min-height:340px;border:1px solid var(--bd);border-radius:12px;position:relative;z-index:0}
+.vm{position:relative;width:30px;height:30px}.vm i{position:absolute;left:5px;top:5px;width:20px;height:20px;background:var(--c);clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%)}
+.vm b{position:absolute;left:19px;top:-5px;font:700 11px system-ui;color:#fff;background:var(--c);padding:0 4px;border-radius:4px;box-shadow:0 0 0 1px #fff}
+.vm.sel i{filter:drop-shadow(0 0 3px #000)}.vm.sel b{outline:2px solid #000}
+</style></head><body>
+<header><h1>🚌 Vilniaus viešasis transportas</h1><div class="sub">Įrankis entuziastams: autobusai ir troleibusai, garažo numeriai, koordinatės, stotelės, tvarkaraščiai</div></header>
+<nav id="nav"></nav>
+<main>
+<div class="mu" id="stat" style="margin-bottom:8px">Kraunama…</div>
+<section id="v"></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fflate/0.8.2/umd/index.js"></script>
+<script>
+const SAMPLE=`Transportas,Marsrutas,MasinosNumeris,Ilguma,Platuma,Greitis,Azimutas,NuokrypisSekundemis,MasinosTipas,KryptiesPavadinimas,MatavimoLaikas
+Autobusai,1G,4163,25277836,54744158,14,6,-25,KWZD,Santariškės,48524
+Autobusai,1G,4690,25278618,54734194,57,150,-8,Z,Stotis,48523
+Autobusai,2G,4198,25272455,54672178,21,254,97,KWNZD,Santariškės,48522
+Autobusai,3G,4575,25273993,54643336,9,174,24,WZD,Oro uostas,48520
+Autobusai,5G,4585,25340959,54724782,0,192,0,KWNZD,Saulėtekis,48519
+Autobusai,7,8018,25290210,54715723,48,62,-72,KWZ,Šiaurės miestelis,48522
+Autobusai,10,4111,25287813,54687940,18,30,204,KWZ,Fabijoniškės,48522
+Autobusai,24,4515,25242899,54723260,11,162,1958,KWZ,Fabijoniškės,48521
+Autobusai,35,4110,25337421,54766332,34,132,5,KWZ,Ožkiniai,48522
+Autobusai,43,8029,25212521,54709257,0,194,1141,KWZ,Justiniškės,48519
+Autobusai,53,4579,25279094,54678383,7,148,45,KWNZD,Stotis,48522
+Autobusai,59,3101,25176671,54668597,70,226,64,KWZ,Grigiškės,48522
+Autobusai,88,7051,25282470,54651557,27,8,25,KWZ,Europos aikštė,48522
+Autobusai,119,7058,25393971,54706968,33,278,9,KWZ,Šiaurės miestelis,48519
+Autobusai,120,557,25358224,54780523,40,254,45,KWNZ,Visoriai,48520
+Autobusai,125,565,25237690,54756931,29,286,48,KWNZ,Gabijos progimnazija,48521
+Troleibusai,2,1894,25278667,54686194,31,12,199,KWNZD,Saulėtekis,48522
+Troleibusai,3,2786,25233555,54700377,36,84,93,KWNZ,Šiaurės miestelis,48523
+Troleibusai,4,1817,25262330,54680673,36,70,110,KWNZ,Antakalnis,48518
+Troleibusai,6,1826,25220011,54651840,42,46,49,KWNZ,Žirmūnai,48519
+Troleibusai,7,2866,25216290,54705296,42,334,79,KWNZD,Perkūnkiemis,48519
+Troleibusai,9,2775,25304889,54710233,45,4,59,KWNZD,Žirmūnai,48520
+Troleibusai,10,1853,25323895,54725479,29,222,-26,KWNZ,Naujininkai,48521
+Troleibusai,16,2881,25253349,54674133,45,316,338,KWNZD,Pašilaičiai,48520
+Troleibusai,17,1899,25287418,54688579,19,310,74,KWNZD,Naujininkai,48519
+Troleibusai,19,2778,25267639,54698173,44,108,117,KWNZ,Saulėtekis,48524
+Troleibusai,20,1827,25304531,54706272,25,186,-108,KWNZ,Stotis,48520`;
+const $=s=>document.querySelector(s),H=(s)=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let V=[],G=null,tab='map',sel=null,fit=1,vw={x:25.28,y:54.69,sc:9000},showSt=1,flt='';
+const TABS=[['map','Žemėlapis'],['list','Transportas'],['gar','Garažo numeriai'],['rt','Maršrutai'],['stp','Stotelės ir tvarkaraščiai'],['st','Statistika']];
+const nat=(a,b)=>String(a).localeCompare(String(b),'lt',{numeric:true});
+const hms=s=>{s=+s;return [s/3600|0,(s/60|0)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':')};
+function csv(l){const o=[];let c='',q=0;for(const ch of l){if(ch=='"')q=!q;else if(ch==','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o}
+function parseGps(t,keep){const L=t.trim().split(/\r?\n/),h=csv(L[0]),i=n=>h.indexOf(n);
+ const m={t:i('Transportas'),r:i('Marsrutas'),n:i('MasinosNumeris'),x:i('Ilguma'),y:i('Platuma'),s:i('Greitis'),a:i('Azimutas'),d:i('NuokrypisSekundemis'),k:i('MasinosTipas'),h:i('KryptiesPavadinimas'),g:i('ReisoIdGTFS'),w:i('MatavimoLaikas')};
+ V=L.slice(1).map(l=>{const c=csv(l),g=k=>m[k]<0?'':c[m[k]];let x=+g('x'),y=+g('y');if(x>1000){x/=1e6;y/=1e6}
+ return{t:g('t')[0]=='T'?'T':'A',r:g('r'),n:g('n'),x,y,s:+g('s'),a:+g('a'),d:g('d')===''?null:+g('d'),k:g('k'),h:g('h'),g:g('g'),w:+g('w')}}).filter(v=>v.x&&v.y);
+ if(!keep){fit=1;sel=null}else if(sel)sel=V.find(v=>v.n==sel.n)||null;$('#stat').textContent=V.length+' transporto priemonių'+(G?' · '+G.stops.length+' stotelių':'');draw()}
+async function loadGtfs(buf){const z=fflate.unzipSync(new Uint8Array(buf),{filter:f=>/^(stops|routes|trips|stop_times|calendar|calendar_dates)\.txt$/.test(f.name)});
+ const tb=n=>z[n]?fflate.strFromU8(z[n]).replace(/^\ufeff/,'').split(/\r?\n/).filter(Boolean):[];
+ const rows=n=>{const L=tb(n);if(!L.length)return[];const h=csv(L[0]);return L.slice(1).map(l=>{const c=csv(l),o={};h.forEach((k,i)=>o[k]=c[i]);return o})};
+ const g={stops:rows('stops.txt'),routes:{},trips:{},cal:{},exc:{},idx:{}};
+ rows('routes.txt').forEach(r=>g.routes[r.route_id]=r);rows('trips.txt').forEach(r=>g.trips[r.trip_id]=r);
+ rows('calendar.txt').forEach(r=>g.cal[r.service_id]=r);rows('calendar_dates.txt').forEach(r=>(g.exc[r.date]=g.exc[r.date]||{})[r.service_id]=r.exception_type);
+ const L=tb('stop_times.txt'),h=csv(L[0]),ti=h.indexOf('trip_id'),si=h.indexOf('stop_id'),di=h.indexOf('departure_time');
+ for(let i=1;i<L.length;i++){const c=L[i].split(',');(g.idx[c[si]]=g.idx[c[si]]||[]).push([c[ti],c[di]])}
+ G=g;$('#stat').textContent=V.length+' transporto priemonių · '+g.stops.length+' stotelių';render()}
+function nav(){$('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k==tab?'on':''}" data-k="${k}">${n}</button>`).join('');
+ $('#nav').onclick=e=>{const k=e.target.dataset.k;if(k){tab=k;render()}}}
+const pill=v=>`<span class="pill ${v.t}">${H(v.r)}</span>`;
+const dl=v=>v.d==null?'–':(v.d>0?'+':'')+Math.round(v.d/60*10)/10+' min';
+function match(v,q){q=q.trim().toLowerCase();return!q||v.r.toLowerCase()==q||v.n==q||v.h.toLowerCase().includes(q)}
+function render(){nav();const el=$('#v');
+ if(tab=='map'){el.innerHTML=`<div class="row" style="margin-bottom:8px"><input id="q" placeholder="Maršrutas, garažo nr. arba kryptis" value="${H(flt)}"><label><input type="checkbox" id="ss" ${showSt?'checked':''}> stotelės${G?'':' (kraunama…)'}</label><button class="btn" id="fi">Rodyti visus</button></div><div id="map"></div><div class="card" id="info" style="margin-top:10px">Spustelėkite transporto priemonę žemėlapyje. <span class="mu">Mėlyna – autobusai, raudona – troleibusai; rodyklė rodo judėjimo kryptį. Stotelės matomos artinant.</span></div>`;
+  $('#q').oninput=e=>{flt=e.target.value;draw()};$('#ss').onchange=e=>{showSt=e.target.checked;draw()};$('#fi').onclick=()=>{fit=1;draw()};initMap();draw()}
+ else if(tab=='list'){el.innerHTML=`<div class="card"><input id="q" placeholder="Filtras: maršrutas, garažo nr., kryptis" value="${H(flt)}" style="width:100%"><div class="sc" id="tb"></div></div>`;$('#q').oninput=e=>{flt=e.target.value;list()};list()}
+ else if(tab=='gar'){el.innerHTML=`<div class="card"><input id="q" inputmode="numeric" placeholder="Garažo (parko) numeris, pvz. 2866" value="${H(flt)}"><div id="gr"></div></div><div class="card"><b>Parkų serijos šiame sraute</b><div class="sc" id="ser"></div></div>`;
+  const f=()=>{const q=$('#q').value.trim();flt=q;const r=V.filter(v=>q&&v.n.startsWith(q)).sort((a,b)=>nat(a.n,b.n)).slice(0,40);
+   $('#gr').innerHTML=q?(r.length?'<table><tr><th>Nr.</th><th>Maršr.</th><th>Kryptis</th><th>Greitis</th><th>Nuokrypis</th><th>Tipo kodai</th><th>GPS</th></tr>'+r.map(v=>`<tr><td><b>${v.n}</b></td><td>${pill(v)}</td><td>${H(v.h)}</td><td>${v.s} km/h</td><td>${dl(v)}</td><td>${H(v.k)}</td><td>${v.y.toFixed(5)}, ${v.x.toFixed(5)}</td></tr>`).join('')+'</table>':'<p class="mu">Šiuo metu linijoje tokio numerio nėra.</p>'):''};
+  $('#q').oninput=f;f();const s={};V.forEach(v=>{const b=Math.floor(+v.n/100)*100,k=v.t+b;(s[k]=s[k]||{t:v.t,b,n:0,r:new Set(),k:new Set()}).n++;s[k].r.add(v.r);s[k].k.add(v.k)});
+  $('#ser').innerHTML='<table><tr><th>Serija</th><th>Tipas</th><th>Linijoje</th><th>Maršrutai</th><th>Kodai</th></tr>'+Object.values(s).sort((a,b)=>a.t.localeCompare(b.t)||a.b-b.b).map(x=>`<tr><td>${x.b}–${x.b+99}</td><td>${x.t=='T'?'Troleibusas':'Autobusas'}</td><td>${x.n}</td><td>${[...x.r].sort(nat).join(', ')}</td><td>${[...x.k].join(' ')}</td></tr>`).join('')+'</table>'}
+ else if(tab=='rt'){const m={};V.forEach(v=>{const x=m[v.t+v.r]=m[v.t+v.r]||{t:v.t,r:v.r,v:[],h:new Set()};x.v.push(v);x.h.add(v.h)});
+  el.innerHTML='<div class="card sc"><table><tr><th>Maršr.</th><th>Linijoje</th><th>Vid. greitis</th><th>Galinės</th><th>Garažo nr.</th></tr>'+Object.values(m).sort((a,b)=>a.t.localeCompare(b.t)||nat(a.r,b.r)).map(x=>`<tr><td>${pill(x)}</td><td>${x.v.length}</td><td>${Math.round(x.v.reduce((a,v)=>a+v.s,0)/x.v.length)} km/h</td><td>${[...x.h].map(H).join(' ↔ ')}</td><td>${x.v.map(v=>v.n).sort(nat).join(', ')}</td></tr>`).join('')+'</table></div>'}
+ else if(tab=='stp'){if(!G){el.innerHTML='<div class="card">Stotelių ir tvarkaraščių duomenys kraunami, palaukite kelias sekundes…</div>';return}
+  const d=new Date(),ds=d.toISOString().slice(0,10);el.innerHTML=`<div class="card"><div class="row"><input id="q" placeholder="Stotelės pavadinimas" style="flex:1"><input type="date" id="dt" value="${ds}"></div><div id="res"></div></div><div id="sch"></div>`;
+  const f=()=>{const q=$('#q').value.trim().toLowerCase();if(q.length<2){$('#res').innerHTML='';return}
+   const r=G.stops.filter(s=>(s.stop_name||'').toLowerCase().includes(q)||s.stop_id==q||s.stop_code==q).slice(0,30);
+   $('#res').innerHTML='<table>'+r.map(s=>`<tr class="c" data-id="${H(s.stop_id)}"><td><b>${H(s.stop_name)}</b></td><td>${H(s.stop_code||s.stop_id)}</td><td class="mu">${(+s.stop_lat).toFixed(5)}, ${(+s.stop_lon).toFixed(5)}</td></tr>`).join('')+'</table>'};
+  $('#q').oninput=f;$('#dt').onchange=()=>$('#sch').dataset.id&&sched($('#sch').dataset.id);$('#res').onclick=e=>{const t=e.target.closest('tr');if(t)sched(t.dataset.id)}}
+ else{const a=V.filter(v=>v.t=='A').length,t=V.length-a,mv=V.filter(v=>v.s>0),dd=V.filter(v=>v.d!=null),late=dd.filter(v=>v.d>180).length;
+  el.innerHTML=`<div class="g"><div class="card"><div class="mu">Autobusai</div><div class="big">${a}</div></div><div class="card"><div class="mu">Troleibusai</div><div class="big">${t}</div></div><div class="card"><div class="mu">Juda / stovi</div><div class="big">${mv.length} / ${V.length-mv.length}</div></div><div class="card"><div class="mu">Vid. greitis judant</div><div class="big">${mv.length?Math.round(mv.reduce((x,v)=>x+v.s,0)/mv.length):0} km/h</div></div><div class="card"><div class="mu">Vėluoja &gt; 3 min</div><div class="big">${late}</div></div><div class="card"><div class="mu">Maršrutų linijoje</div><div class="big">${new Set(V.map(v=>v.t+v.r)).size}</div></div></div>
+  <div class="card"><b>Greičiausi dabar</b><div class="sc"><table>${[...V].sort((a,b)=>b.s-a.s).slice(0,8).map(v=>`<tr><td>${pill(v)}</td><td>${v.n}</td><td>${v.s} km/h</td><td>${H(v.h)}</td></tr>`).join('')}</table></div></div>`}}
+function list(){const r=V.filter(v=>match(v,flt)).sort((a,b)=>a.t.localeCompare(b.t)||nat(a.r,b.r)||nat(a.n,b.n));
+ $('#tb').innerHTML='<table><tr><th>Maršr.</th><th>Garažo nr.</th><th>Kryptis</th><th>km/h</th><th>Azim.</th><th>Nuokrypis</th><th>Kodai</th><th>Laikas</th><th>Reisas (GTFS)</th><th>Platuma, ilguma</th></tr>'+r.map(v=>`<tr><td>${pill(v)}</td><td><b>${v.n}</b></td><td>${H(v.h)}</td><td>${v.s}</td><td>${v.a}°</td><td>${dl(v)}</td><td>${H(v.k)}</td><td>${hms(v.w)}</td><td class="mu">${H(v.g)}</td><td>${v.y.toFixed(5)}, ${v.x.toFixed(5)}</td></tr>`).join('')+'</table>'}
+function active(sid,ds){const k=ds.replace(/-/g,''),e=G.exc[k]&&G.exc[k][sid];if(e==1)return 1;if(e==2)return 0;const c=G.cal[sid];if(!c)return 1;if(k<c.start_date||k>c.end_date)return 0;return c[['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(ds+'T12:00').getDay()]]=='1'}
+function sched(id){const ds=$('#dt').value,s=G.stops.find(x=>x.stop_id==id),m={};
+ (G.idx[id]||[]).forEach(([tr,t])=>{const T=G.trips[tr];if(!T||!active(T.service_id,ds))return;const R=G.routes[T.route_id]||{},k=(R.route_short_name||T.route_id)+'|'+(T.trip_headsign||'');(m[k]=m[k]||{n:R.route_short_name||T.route_id,h:T.trip_headsign||'',t:[]}).t.push((t||'').slice(0,5))});
+ const sc=$('#sch');sc.dataset.id=id;
+ sc.innerHTML=`<div class="card"><b>${H(s.stop_name)}</b> <span class="mu">${H(s.stop_code||'')} · ${(+s.stop_lat).toFixed(5)}, ${(+s.stop_lon).toFixed(5)} · ${ds}</span></div>`+(Object.values(m).sort((a,b)=>nat(a.n,b.n)).map(x=>`<div class="card"><b>${H(x.n)}</b> → ${H(x.h)}<div>${x.t.sort().map(t=>`<span class="t">${t}</span>`).join('')}</div></div>`).join('')||'<div class="card mu">Šią dieną išvykimų nėra.</div>')}
+/* žemėlapis */
+let map=null,lg=null,sg=null;
+function initMap(){if(map){try{map.remove()}catch(e){}map=null}
+ map=L.map('map',{preferCanvas:true}).setView([54.6872,25.2797],12);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ sg=L.layerGroup().addTo(map);lg=L.layerGroup().addTo(map);map.on('moveend',draw);fit=1}
+function info(v){$('#info').innerHTML=v?`${pill(v)} <b>${v.n}</b> → ${H(v.h)}<br><span class="mu">${v.s} km/h · azimutas ${v.a}° · nuokrypis ${dl(v)} · kodai ${H(v.k)} · ${hms(v.w)}<br>${v.y.toFixed(5)}, ${v.x.toFixed(5)}${v.g?' · '+H(v.g):''}</span>`:''}
+function draw(){if(tab!='map'||!map||!lg)return;const vs=V.filter(v=>match(v,flt));
+ if(fit&&vs.length){fit=0;map.fitBounds(L.latLngBounds(vs.map(v=>[v.y,v.x])),{padding:[20,20]})}
+ lg.clearLayers();
+ for(const v of vs){const c=v.t=='T'?'#d93a2f':'#1a6fe0',on=sel&&sel.n==v.n;
+  const ic=L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="vm${on?' sel':''}" style="--c:${c}"><i style="transform:rotate(${v.a}deg)"></i><b>${H(v.r)}</b></div>`});
+  L.marker([v.y,v.x],{icon:ic,zIndexOffset:on?1000:0}).on('click',()=>{sel=v;info(v);draw()}).addTo(lg)}
+ sg.clearLayers();
+ if(G&&showSt&&map.getZoom()>=15){const bd=map.getBounds();for(const s of G.stops){const x=+s.stop_lon,y=+s.stop_lat;if(!bd.contains([y,x]))continue;L.circleMarker([y,x],{radius:4,weight:1.5,color:'#333',fillColor:'#fff',fillOpacity:1}).bindTooltip(s.stop_name).addTo(sg)}}}
+render();
+async function live(){try{const r=await fetch('/api/gps');if(!r.ok)throw 0;parseGps(await r.text(),!0);if(tab=='list')list();else if(tab=='rt'||tab=='st')render();$('#stat').textContent+=' · atnaujinta '+new Date().toLocaleTimeString('lt')}catch(e){if(!V.length)$('#stat').textContent='Nepavyko gauti duomenų, bandoma dar kartą…'}}
+live();setInterval(live,10000);
+fetch('/api/gtfs.zip').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(loadGtfs).catch(()=>{});
+</script></body></html>
