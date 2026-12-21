@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8"><title>Vilniaus transportas gyvai</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚌%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{--card:#fff;--bg2:#f1f3f6;--tx:#1b1f24;--mu:#6a7380;--bd:#d9dde3;--bus:#1a6fe0;--tro:#d93a2f;--ok:#0b7a5a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--card:#1c2027;--bg2:#262b33;--tx:#e8ebef;--mu:#9099a6;--bd:#2d333c;--bus:#4d93ff;--tro:#ff5f52;--ok:#3ecf9e}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx)}
+#map{position:fixed;inset:0}
+#bar{position:fixed;z-index:1000;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:520px;margin:auto;background:var(--card);border-radius:14px;box-shadow:0 2px 12px #0004;padding:8px}
+@media (min-width:800px){#bar{left:8px;margin:0;width:380px}}
+.in{display:flex;gap:6px}#q{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);border-radius:10px;padding:10px 12px;font:inherit}
+.ib{border:1px solid var(--bd);background:var(--bg2);border-radius:10px;font-size:18px;padding:0 11px;cursor:pointer}
+#sug div{padding:9px 6px;border-bottom:1px solid var(--bd);cursor:pointer}#sug span{color:var(--mu);font-size:12px}
+.row{display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);background:var(--bg2);color:var(--tx);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on.A{background:var(--bus);color:#fff;border-color:var(--bus)}.chip.on.T{background:var(--tro);color:#fff;border-color:var(--tro)}.chip.on.S,.chip.sel{background:var(--ok);color:#fff;border-color:var(--ok)}
+#st{font-size:12px;color:var(--mu);margin-left:auto}
+#p{position:fixed;z-index:1000;left:0;right:0;bottom:0;max-width:520px;margin:auto;background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -2px 16px #0005;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));max-height:56vh;overflow:auto}
+@media (min-width:800px){#p{left:8px;margin:0;top:calc(env(safe-area-inset-top,0px) + 120px);bottom:8px;width:380px;max-height:none;border-radius:14px}}
+#p.h{display:none}
+.pill{display:inline-block;min-width:38px;text-align:center;padding:1px 8px;border-radius:8px;color:#fff;font-weight:800}.pill.A{background:var(--bus)}.pill.T{background:var(--tro)}
+.top{display:flex;align-items:center;gap:8px}.dest{flex:1;font-weight:700;font-size:17px}.dest small,.mu{color:var(--mu);font-weight:400;font-size:13px}
+.x{border:0;background:none;color:var(--mu);font-size:26px;line-height:1;cursor:pointer}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 0}.g div span{display:block;color:var(--mu);font-size:12px}.g div b{font-size:18px}.g .w{grid-column:1/3}.g .w b{font-size:14px;font-variant-numeric:tabular-nums}
+.dep,.sr{display:flex;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--bd);cursor:pointer}.dep>b{min-width:46px}.dep>span:nth-child(2){flex:1}.dep>span:last-child{text-align:right;font-weight:700}.dep small{display:block;color:var(--mu);font-weight:400}
+.dep em{color:var(--ok);font-style:normal;font-size:12px}.sr b{min-width:50px;font-variant-numeric:tabular-nums}.sr.pa{opacity:.45}.sr.nx{font-weight:700}
+.hr{display:flex;gap:8px;padding:3px 0;font-variant-numeric:tabular-nums}.hr b{min-width:26px}.hr span{color:var(--mu)}
+.vm{position:relative;width:34px;height:34px}.vm i{position:absolute;inset:0}
+.vm i::before{content:"";position:absolute;left:11px;top:-2px;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid var(--c)}
+.vm b{position:absolute;inset:6px;border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;font:800 10px system-ui;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px #0006}
+.vm.lt b{border-color:#ff2d2d;border-width:3px}.vm.er b{border-color:#ffb000;border-width:3px}.dl{font-size:22px;font-weight:800;margin:8px 0 2px}.chip.on.M{background:#7b3fe4;color:#fff;border-color:#7b3fe4}.chip.on.R{background:#e07b00;color:#fff;border-color:#e07b00}.pill.M,.vm.M{--c:#7b3fe4}.pill.R,.vm.R{--c:#e07b00}.pill.M{background:#7b3fe4}.pill.R{background:#e07b00}.vm.A{--c:#1a6fe0}.vm.T{--c:#d93a2f}.vm.sel b{outline:3px solid #ffd400;transform:scale(1.15)}
+</style></head><body>
+<div id="map"></div>
+<div id="bar"><div class="in"><input id="q" type="search" placeholder="Maršrutas, stotelė ar garažo nr…" autocomplete="off"><button class="ib" id="tt" title="Visi tvarkaraščiai">📋</button><button class="ib" id="loc" title="Stotelės šalia manęs">📍</button><button class="ib" id="fv" title="Mėgstamos stotelės">⭐</button></div><div id="sug"></div>
+<div class="row"><button class="chip on A" id="cA">Autobusai</button><button class="chip on T" id="cT">Troleibusai</button><button class="chip on M" id="cM">Tarpmiestiniai</button><button class="chip on R" id="cR">Regioniniai</button><button class="chip on S" id="cS">Stotelės</button><span id="st">Kraunama…</span></div></div>
+<div id="p" class="h"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let V=[],ST=[],SX={},RT=[],sel=null,follow=0,on={A:1,T:1,M:1,R:1,S:1},rf=null,fitted=0,cur=null,tripCache={};
+const M=new Map(),map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([54.6872,25.2797],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sg=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map),lg=L.layerGroup().addTo(map),me=L.layerGroup().addTo(map);
+const api=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
+const today=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Vilnius'});
+const nowS=()=>{const p=new Date().toLocaleTimeString('sv',{timeZone:'Europe/Vilnius'}).split(':');return +p[0]*3600+ +p[1]*60+ +p[2]};
+const tm=s=>String(Math.floor(s/3600)%24).padStart(2,'0')+':'+String(Math.floor(s/60)%60).padStart(2,'0');
+const hms=s=>tm(s)+':'+String(s%60).padStart(2,'0');
+const ds=d=>{const a=Math.abs(Math.round(d)),m=Math.floor(a/60);return(m?m+' min ':'')+(a%60)+' s'};
+const dl=v=>v.d==null?'–':v.d>0?'+'+ds(v.d):v.d<0?'−'+ds(v.d):'0 s';
+const dtxt=d=>d==null?'Nuokrypio duomenų nėra':d==0?'Laiku (0 s)':d>0?'Vėluoja '+ds(d):'Skuba '+ds(d);
+const dcol=d=>d==null?'var(--mu)':d>180?'var(--tro)':d<-60?'#e69500':'var(--ok)';
+function gd(v,T){const S=T.stops;if(S.length<2)return null;let best=null,bd=1e18;
+ for(let i=0;i<S.length-1;i++){const a=S[i],b=S[i+1],ax=a[3]*.58,ay=a[2],bx=b[3]*.58,by=b[2],px=v.x*.58,py=v.y,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy||1e-12;let f=((px-ax)*dx+(py-ay)*dy)/l;f=Math.max(0,Math.min(1,f));const qx=ax+f*dx,qy=ay+f*dy,d=(px-qx)**2+(py-qy)**2;if(d<bd){bd=d;best=a[4]+f*(b[4]-a[4])}}
+ return bd<4e-6?Math.round(v.w-best):null}
+const mins=s=>s<=60?'dabar':s<3600?Math.round(s/60)+' min':tm(nowS()+s);
+const isT=r=>/^T/i.test(r[0])||r[3]==11||r[3]==800;
+const nat=(a,b)=>String(a).localeCompare(String(b),'lt',{numeric:true});
+const favs=()=>{try{return JSON.parse(localStorage.fav||'[]')}catch(e){return[]}};
+const setFav=a=>{try{localStorage.fav=JSON.stringify(a)}catch(e){}};
+function csv(l){const o=[];let c='',s=0;for(const ch of l){if(ch=='"')s=!s;else if(ch==','&&!s){o.push(c);c=''}else c+=ch}o.push(c);return o}
+function parse(t){const L=t.trim().split(/\r?\n/),h=csv(L[0]),i=n=>h.indexOf(n),m={t:i('Transportas'),r:i('Marsrutas'),n:i('MasinosNumeris'),x:i('Ilguma'),y:i('Platuma'),s:i('Greitis'),a:i('Azimutas'),d:i('NuokrypisSekundemis'),k:i('MasinosTipas'),h:i('KryptiesPavadinimas'),g:i('ReisoIdGTFS'),w:i('MatavimoLaikas')};
+ return L.slice(1).map(l=>{const c=csv(l),g=k=>m[k]<0?'':c[m[k]];let x=+g('x'),y=+g('y');if(x>1000){x/=1e6;y/=1e6}
+ return{t:g('t')[0]=='T'?'T':'A',r:g('r'),n:g('n'),x,y,s:+g('s'),a:+g('a'),d:g('d')===''?null:+g('d'),k:g('k'),h:g('h'),g:g('g'),w:+g('w')}}).filter(v=>v.x&&v.y)}
+const lab=v=>v.t=='M'?v.r.replace(/^M-?/,''):v.r,key=v=>v.t+v.n,ok=v=>on[v.t]&&(!rf||(v.r==rf.s&&v.t==rf.t));
+const icon=v=>L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="vm ${v.t}${key(v)==sel?' sel':''}${v.d>180?' lt':v.d<-60?' er':''}"><i style="transform:rotate(${v.a}deg)"></i><b${lab(v).length>3?' style="font-size:8px"':''}>${E(lab(v))}</b></div>`});
+function draw(){const vs=V.filter(ok),keep=new Set();
+ if(!fitted&&vs.length){fitted=1;map.fitBounds(L.latLngBounds(vs.map(v=>[v.y,v.x])),{padding:[30,30]})}
+ for(const v of vs){const k=key(v);keep.add(k);let m=M.get(k);if(!m){m=L.marker([v.y,v.x],{icon:icon(v)}).on('click',()=>openVeh(k)).addTo(lg);M.set(k,m)}else{m.setLatLng([v.y,v.x]);m.setIcon(icon(v))}m.setZIndexOffset(k==sel?1000:0)}
+ for(const[k,m]of M)if(!keep.has(k)){lg.removeLayer(m);M.delete(k)}
+ sg.clearLayers();if(on.S&&map.getZoom()>=15){const b=map.getBounds();for(const s of ST)if(b.contains([s[3],s[4]]))L.circleMarker([s[3],s[4]],{radius:6,weight:2,color:'#0b7a5a',fillColor:'#fff',fillOpacity:1}).bindTooltip(E(s[2])).on('click',()=>openStop(s[0])).addTo(sg)}}
+function panel(h){const p=$('#p');p.className='';p.innerHTML=h}
+function closeP(){$('#p').className='h';sel=null;follow=0;rf=null;cur=null;rl.clearLayers();draw()}
+$('#p').onclick=e=>{const d=e.target.closest('[data-a]');if(!d)return;const a=d.dataset.a,v=d.dataset.v;
+ if(a=='x')closeP();else if(a=='veh')openVeh(v);else if(a=='trip')openTrip(v);else if(a=='stop')openStop(v);else if(a=='tab')renderStop(v);else if(a=='fav')toggleFav(v);
+ else if(a=='var')showVariant(+v);else if(a=='tts'){TS=v;TQ='';TA='';ttHome()}else if(a=='ttr')ttRoute(v);else if(a=='ttb')ttHome();else if(a=='ttv'){TT.i=+v;ttView()}else if(a=='ttd'){TT.day=v;ttView()}else if(a=='ttm'){const T=TV[TT.i];if(T)line(T,'#0b7a5a')}else if(a=='follow'){follow=!follow;const w=V.find(x=>key(x)==sel);if(follow&&w)map.setView([w.y,w.x],Math.max(map.getZoom(),15));d.classList.toggle('sel',!!follow)}}
+const X='<button class="x" data-a="x">×</button>';
+/* paieška */
+$('#q').oninput=()=>{const s=$('#q').value.trim().toLowerCase(),el=$('#sug');if(!s){el.innerHTML='';return}const a=[];
+ RT.filter(r=>r[1].toLowerCase().startsWith(s)).sort((x,y)=>nat(x[1],y[1])).slice(0,6).forEach(r=>a.push([`${isT(r)?'🚎':'🚌'} <b>${E(r[1])}</b> <span>${E(r[2])}</span>`,()=>openRoute(r[0])]));
+ V.filter(v=>v.t=='M'&&(v.r.toLowerCase().replace('-','')==s.replace('-','')||v.h.toLowerCase().includes(s))).slice(0,4).forEach(v=>a.push([`🚌 <b>${E(v.r)}</b> <span>${E(v.h)}</span>`,()=>{map.setView([v.y,v.x],11);openVeh(key(v))}]));
+ V.filter(v=>v.n.startsWith(s)).slice(0,4).forEach(v=>a.push([`#<b>${E(v.n)}</b> <span>${E(v.r)} → ${E(v.h)}</span>`,()=>{map.setView([v.y,v.x],16);openVeh(key(v))}]));
+ ST.filter(t=>t[2].toLowerCase().includes(s)||t[1]==s).slice(0,8).forEach(t=>a.push([`🚏 ${E(t[2])} <span>${E(t[1])}</span>`,()=>openStop(t[0])]));
+ el.innerHTML=a.map((x,i)=>`<div data-i="${i}">${x[0]}</div>`).join('');el._a=a};
+$('#sug').onclick=e=>{const d=e.target.closest('[data-i]');if(d){const f=$('#sug')._a[d.dataset.i][1];$('#sug').innerHTML='';$('#q').value='';$('#q').blur();f()}};
+/* transporto priemonė */
+function vh(v){const T=tripCache[v.g],g=T&&T.stops?gd(v,T):null,dd=v.d!=null?v.d:g;return`<div class="top"><span class="pill ${v.t}" style="font-size:18px">${E(v.r)}</span><div class="dest">→ ${E(v.h)||'–'}</div>${X}</div>
+<div class="dl" style="color:${dcol(dd)}">${dtxt(dd)}</div><div class="mu">${dd==null?(v.t=='M'||v.t=='R'?'Šis šaltinis nuokrypio nesiunčia':''):v.d!=null?'Pagal siųstuvą':'Pagal GTFS tvarkaraštį (įvertis)'}${v.d!=null&&g!=null?' · pagal GTFS (įvertis): '+(g>0?'+':'')+g+' s':''}${v.age!=null?' · signalas prieš '+Math.round(v.age)+' s':''}</div>
+<div class="g"><div><span>Garažo numeris</span><b>${E(v.n)}</b></div><div><span>Greitis</span><b>${v.s==null?'–':v.s+' km/h'}</b></div><div><span>Azimutas</span><b>${v.a}°</b></div><div><span>Matavimo laikas</span><b>${v.w?hms(v.w):'–'}</b></div>
+<div class="w"><span>Koordinatės</span><b>${v.y.toFixed(6)}, ${v.x.toFixed(6)}</b></div><div class="w"><span>Tipo kodai</span><b>${E(v.k)||'–'}</b></div></div>
+<div class="row"><button class="chip ${follow?'sel':''}" data-a="follow">📍 Sekti</button></div>`}
+async function openVeh(k){const v=V.find(x=>key(x)==k);if(!v)return;sel=k;follow=0;rl.clearLayers();panel(`<div id="vh">${vh(v)}</div><div id="vb" class="mu" style="margin-top:8px">${v.g?'Kraunamas maršrutas…':''}</div>`);draw();if(!v.g)return;
+ try{const T=await api('/api/trip?src='+(v.t=='M'?'n':'v')+'&id='+encodeURIComponent(v.g));tripCache[v.g]=T;if(sel==k){line(T,{T:'#d93a2f',A:'#1a6fe0',M:'#7b3fe4'}[v.t]);vstops();$('#vh').innerHTML=vh(V.find(x=>key(x)==sel)||v)}}catch(e){if(sel==k)$('#vb').textContent='Reiso tvarkaraštis nerastas.'}}
+function vstops(){const v=V.find(x=>key(x)==sel),T=v&&tripCache[v.g];if(!T||!$('#vb'))return;let b=0,bd=1e9;
+ T.stops.forEach((s,i)=>{const d=(s[2]-v.y)**2+((s[3]-v.x)*.58)**2;if(d<bd){bd=d;b=i}});const dd=v.d!=null?v.d:(gd(v,T)||0);
+ $('#vb').innerHTML=`<div style="font-weight:700;margin-bottom:4px">Maršruto stotelės</div>`+T.stops.map((s,i)=>`<div class="sr ${i<b?'pa':''} ${i==b?'nx':''}" data-a="stop" data-v="${E(s[0])}"><b>${i>=b&&dd?hms(s[4]+dd):tm(s[4])}</b><span>${E(s[1])}${i==b?' ◀':''}</span></div>`).join('')}
+/* reisas be transporto (iš tvarkaraščio) */
+async function openTrip(id){sel=null;rl.clearLayers();panel('<div class="mu">Kraunama…</div>');draw();try{const T=tripCache[id]||await api('/api/trip?id='+encodeURIComponent(id));tripCache[id]=T;line(T,'#0b7a5a');
+ panel(`<div class="top"><span class="pill A">${E(T.r)}</span><div class="dest">→ ${E(T.h)}</div>${X}</div><div class="mu">Reisas pagal tvarkaraštį</div>`+T.stops.map(s=>`<div class="sr" data-a="stop" data-v="${E(s[0])}"><b>${tm(s[4])}</b><span>${E(s[1])}</span></div>`).join(''))}catch(e){panel('<div class="mu">Reisas nerastas.</div>'+X)}}
+function line(T,c){rl.clearLayers();const pts=[];for(let i=0;i<T.shape.length;i+=2)pts.push([T.shape[i],T.shape[i+1]]);const ll=pts.length?pts:T.stops.map(s=>[s[2],s[3]]);
+ L.polyline(ll,{weight:5,color:c,opacity:.85}).addTo(rl);T.stops.forEach(s=>L.circleMarker([s[2],s[3]],{radius:5,weight:2,color:c,fillColor:'#fff',fillOpacity:1}).bindTooltip(E(s[1])).on('click',()=>openStop(s[0])).addTo(rl));
+ if(ll.length>1)map.fitBounds(ll,{padding:[50,50]})}
+/* maršrutas */
+let RV=[];
+async function openRoute(rid){const r=RT.find(x=>x[0]==rid);sel=null;rf={s:r[1],t:isT(r)?'T':'A'};panel('<div class="mu">Kraunama…</div>');draw();
+ try{RV=await api('/api/route?id='+encodeURIComponent(rid))}catch(e){panel(`<div class="top"><span class="pill ${rf.t}">${E(r[1])}</span><div class="dest">${E(r[2])}</div>${X}</div><div class="mu">Tvarkaraščio duomenys dar kraunami.</div>`);return}
+ cur={r};showVariant(0)}
+function showVariant(i){const T=RV[i],r=cur.r;if(!T)return;setTimeout(rvehs,0);line(T,'#'+(r[4]||(rf.t=='T'?'d93a2f':'1a6fe0')));
+ panel(`<div class="top"><span class="pill ${rf.t}">${E(r[1])}</span><div class="dest">${E(r[2])}<br><small>${V.filter(ok).length} vnt. linijoje</small></div>${X}</div>
+ <div class="row">${RV.map((v,j)=>`<button class="chip ${j==i?'sel':''}" data-a="var" data-v="${j}">→ ${E(v.h)}</button>`).join('')}</div><div id="rv"></div>`+T.stops.map(s=>`<div class="sr" data-a="stop" data-v="${E(s[0])}"><b>${tm(s[4])}</b><span>${E(s[1])}</span></div>`).join(''))}
+function rvehs(){const el=$('#rv');if(!el||!rf)return;const a=V.filter(ok).sort((x,y)=>(y.d||0)-(x.d||0));
+ el.innerHTML=a.length?'<div style="font-weight:700;margin:10px 0 2px">Linijoje dabar</div>'+a.map(v=>`<div class="sr" data-a="veh" data-v="${E(key(v))}"><b>#${E(v.n)}</b><span>→ ${E(v.h)}</span><span style="color:${dcol(v.d)};font-weight:700;text-align:right;flex:1">${v.d==null?'–':v.d==0?'laiku':(v.d>0?'vėluoja ':'skuba ')+ds(v.d)}</span></div>`).join(''):'';}
+/* stotelė */
+async function openStop(id){const t=ST[SX[id]];if(!t)return;sel=null;rl.clearLayers();map.setView([t[3],t[4]],Math.max(map.getZoom(),16));
+ panel('<div class="mu">Kraunama…</div>');draw();let D;try{D=await api(`/api/stop?id=${encodeURIComponent(id)}&date=${today()}`)}catch(e){panel(`<div class="top"><div class="dest">🚏 ${E(t[2])}</div>${X}</div><div class="mu">Tvarkaraščiai dar kraunami (užtrunka ~1 min po serverio paleidimo). Bandykite vėliau.</div>`);return}
+ cur={id,D,t};renderStop('next')}
+function toggleFav(id){let f=favs();f=f.includes(id)?f.filter(x=>x!=id):[...f,id];setFav(f);renderStop(cur.tab||'next')}
+function renderStop(tab){const{id,D,t}=cur;cur.tab=tab;const bt={};V.forEach(v=>(v.t=='A'||v.t=='T')&&v.g&&(bt[v.g]=v));const n=nowS();let h;
+ if(tab=='next'){const r=D.map(x=>{const v=bt[x[3]];return{t:x[0],e:x[0]+(v&&v.d?v.d:0),r:x[1],h:x[2],id:x[3],v}}).filter(x=>x.e>=n-60).sort((a,b)=>a.e-b.e).slice(0,25);
+  h=r.map(x=>`<div class="dep" data-a="${x.v?'veh':'trip'}" data-v="${E(x.v?key(x.v):x.id)}"><b>${E(x.r)}</b><span>${E(x.h)}${x.v?` <em>● gyvai #${E(x.v.n)}</em>`:''}</span><span>${mins(x.e-n)}<small>${tm(x.t)}${x.v&&x.v.d!=null?' → '+hms(x.e)+' <span style="color:'+dcol(x.v.d)+'">('+dl(x.v)+')</span>':''}</small></span></div>`).join('')||'<div class="mu">Šiandien daugiau išvykimų nėra.</div>'}
+ else{const g={};D.forEach(x=>{const k=x[1]+'|'+x[2];(g[k]=g[k]||[]).push(x[0])});
+  h=Object.keys(g).sort((a,b)=>nat(a.split('|')[0],b.split('|')[0])).map(k=>{const hs={};g[k].forEach(s=>(hs[Math.floor(s/3600)]=hs[Math.floor(s/3600)]||[]).push(String(Math.floor(s/60)%60).padStart(2,'0')));
+   return`<div style="margin:12px 0 4px"><b>${E(k.split('|')[0])}</b> → ${E(k.split('|')[1])}</div>`+Object.keys(hs).map(x=>`<div class="hr"><b>${String(x).padStart(2,'0')}</b><span>${hs[x].join(' ')}</span></div>`).join('')}).join('')||'<div class="mu">Šią dieną išvykimų nėra.</div>'}
+ panel(`<div class="top"><div class="dest">🚏 ${E(t[2])} <small>${E(t[1])}</small></div><button class="x" data-a="fav" data-v="${E(id)}">${favs().includes(id)?'⭐':'☆'}</button>${X}</div><div class="mu">${t[3].toFixed(5)}, ${t[4].toFixed(5)}</div>
+ <div class="row"><button class="chip ${tab=='next'?'sel':''}" data-a="tab" data-v="next">Artimiausi</button><button class="chip ${tab=='all'?'sel':''}" data-a="tab" data-v="all">Visa diena</button></div>${h}`)}
+/* tvarkaraščių skyrius */
+let TS='v',TR={},TQ='',TA='',TV=[],TT=null;
+const dayDate=k=>{const t=new Date(today()+'T12:00:00Z'),w={sa:6,su:0};if(k=='today')return today();for(let i=0;i<8;i++){const d=new Date(t.getTime()+i*864e5),g=d.getUTCDay();if(k=='wd'?(g>=1&&g<=5):g==w[k])return d.toISOString().slice(0,10)}};
+const ttTabs=()=>`<div class="row"><button class="chip ${TS=='v'?'sel':''}" data-a="tts" data-v="v">Vilnius</button><button class="chip ${TS=='n'?'sel':''}" data-a="tts" data-v="n">Tarpmiestiniai</button><button class="chip ${TS=='l'?'sel':''}" data-a="tts" data-v="l">Regioniniai</button><button class="chip ${TS=='t'?'sel':''}" data-a="tts" data-v="t">Traukiniai</button></div>`;
+async function ttHome(){sel=null;rl.clearLayers();rf=null;draw();panel(`<div class="top"><div class="dest">📋 Tvarkaraščiai</div>${X}</div>${ttTabs()}<div class="mu" style="margin-top:8px">Kraunama…</div>`);
+ if(!TR[TS]){try{TR[TS]=await api('/api/routes?src='+TS)}catch(e){panel(`<div class="top"><div class="dest">📋 Tvarkaraščiai</div>${X}</div>${ttTabs()}<div class="mu" style="margin-top:8px">Šie duomenys kraunami pirmą kartą (užtrunka ~1–2 min). Pabandykite vėliau.</div>`);return}}
+ const R=TR[TS],ag=TS=='n'?[...new Set(R.map(x=>x[5]).filter(Boolean))].sort(nat):[];
+ panel(`<div class="top"><div class="dest">📋 Tvarkaraščiai</div>${X}</div>${ttTabs()}<input id="tq" placeholder="Maršruto nr. arba pavadinimas…" value="${E(TQ)}" style="width:100%;margin-top:8px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);border-radius:10px;padding:9px 12px;font:inherit">
+ ${ag.length?`<select id="ta" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;background:var(--bg2);color:var(--tx);border:1px solid var(--bd)"><option value="">Visi vežėjai</option>${ag.map(a=>`<option ${a==TA?'selected':''}>${E(a)}</option>`).join('')}</select>`:''}
+ ${TS=='n'?'<div class="mu" style="margin-top:6px">Gyvas sekimas: žemėlapyje (violetiniai). Čia – oficialūs tvarkaraščiai.</div>':''}<div id="tl"></div>`);
+ const fill=()=>{const q=TQ.toLowerCase(),r=R.filter(x=>(!q||x[1].toLowerCase().includes(q)||x[2].toLowerCase().includes(q))&&(!TA||x[5]==TA)).sort((a,b)=>nat(a[1],b[1]));
+  $('#tl').innerHTML=`<div class="mu" style="margin:8px 0 2px">${r.length} maršrutų${r.length>150?' (rodoma 150, siaurinkite paiešką)':''}</div>`+r.slice(0,150).map(x=>`<div class="sr" data-a="ttr" data-v="${E(x[0])}"><span class="pill ${TS=='v'&&isT(x)?'T':TS=='n'?'M':TS=='l'?'R':'A'}">${E(x[1])||'–'}</span><span style="flex:1">${E(x[2])}${x[5]?`<br><small class="mu">${E(x[5])}</small>`:''}</span></div>`).join('')};
+ $('#tq').oninput=e=>{TQ=e.target.value;fill()};if($('#ta'))$('#ta').onchange=e=>{TA=e.target.value;fill()};fill()}
+async function ttRoute(rid){const r=TR[TS].find(x=>x[0]==rid);panel(`<div class="top"><div class="dest">${E(r[1])} ${E(r[2])}</div>${X}</div><div class="mu">Kraunama…</div>`);
+ try{TV=await api(`/api/route?id=${encodeURIComponent(rid)}&src=${TS}`)}catch(e){return}TT={rid,r,i:0,day:'today',stop:null};ttView()}
+async function ttView(){const{r,i,day}=TT,v=TV[i];if(!v){panel(`<div class="top"><div class="dest">${E(r[2])}</div>${X}</div><div class="mu">Reisų nerasta.</div>`);return}
+ if(!TT.stop||!v.stops.find(s=>s[0]==TT.stop))TT.stop=v.stops[0][0];
+ const dd=dayDate(day),chip=(a,l,v2,c)=>`<button class="chip ${c?'sel':''}" data-a="${a}" data-v="${v2}">${l}</button>`;
+ panel(`<div class="top"><span class="pill ${TS=='v'&&isT(r)?'T':TS=='n'?'M':TS=='l'?'R':'A'}">${E(r[1])}</span><div class="dest">${E(r[2])}${r[5]?`<br><small>${E(r[5])}</small>`:''}</div>${X}</div>
+ <div class="row"><button class="chip" data-a="ttb">← Visi maršrutai</button><button class="chip" data-a="ttm">🗺 Žemėlapyje</button></div>
+ <div class="row">${TV.map((x,j)=>chip('ttv','→ '+E(x.h),j,j==i)).join('')}</div>
+ <div class="row">${chip('ttd','Šiandien','today',day=='today')}${chip('ttd','Darbo d.','wd',day=='wd')}${chip('ttd','Šeštad.','sa',day=='sa')}${chip('ttd','Sekmad.','su',day=='su')}</div>
+ <select id="tsel" style="width:100%;margin:8px 0;padding:8px;border-radius:10px;background:var(--bg2);color:var(--tx);border:1px solid var(--bd)">${v.stops.map(s=>`<option value="${E(s[0])}" ${s[0]==TT.stop?'selected':''}>${tm(s[4])} · ${E(s[1])}</option>`).join('')}</select>
+ <div class="mu">${dd}</div><div id="tb" class="mu">Kraunama…</div>`);
+ $('#tsel').onchange=e=>{TT.stop=e.target.value;ttView()};
+ try{const D=await api(`/api/stop?id=${encodeURIComponent(TT.stop)}&date=${dd}&src=${TS}`),a=D.filter(x=>x[4]==TT.rid&&x[2]==v.h).map(x=>x[0]),hs={};
+  a.forEach(t=>(hs[Math.floor(t/3600)]=hs[Math.floor(t/3600)]||[]).push(String(Math.floor(t/60)%60).padStart(2,'0')));
+  if($('#tb'))$('#tb').outerHTML=Object.keys(hs).map(h=>`<div class="hr"><b>${String(h).padStart(2,'0')}</b><span>${hs[h].join(' ')}</span></div>`).join('')||'<div class="mu">Šią dieną išvykimų nėra.</div>'}catch(e){}}
+$('#tt').onclick=ttHome;
+/* šalia manęs, mėgstamos */
+$('#loc').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const y=p.coords.latitude,x=p.coords.longitude;me.clearLayers();L.circleMarker([y,x],{radius:8,color:'#fff',weight:3,fillColor:'#1a6fe0',fillOpacity:1}).addTo(me);map.setView([y,x],16);
+ const r=ST.map(s=>[s,Math.hypot((s[3]-y)*111000,(s[4]-x)*65000)]).sort((a,b)=>a[1]-b[1]).slice(0,10);sel=null;rl.clearLayers();
+ panel(`<div class="top"><div class="dest">Stotelės šalia</div>${X}</div>`+r.map(([s,d])=>`<div class="sr" data-a="stop" data-v="${E(s[0])}"><b>${Math.round(d)} m</b><span>${E(s[2])} <small class="mu">${E(s[1])}</small></span></div>`).join(''))},()=>alert('Nepavyko nustatyti vietos'),{enableHighAccuracy:true}):0;
+$('#fv').onclick=()=>{const f=favs().filter(id=>SX[id]!==undefined);sel=null;rl.clearLayers();panel(`<div class="top"><div class="dest">⭐ Mėgstamos stotelės</div>${X}</div>`+(f.map(id=>`<div class="sr" data-a="stop" data-v="${E(id)}"><span>${E(ST[SX[id]][2])} <small class="mu">${E(ST[SX[id]][1])}</small></span></div>`).join('')||'<div class="mu">Dar nėra. Atidarykite stotelę ir spauskite ☆.</div>'))};
+for(const[id,k]of[['cA','A'],['cT','T'],['cM','M'],['cR','R'],['cS','S']])$('#'+id).onclick=e=>{on[k]=!on[k];e.target.classList.toggle('on',!!on[k]);draw()};
+/* duomenys */
+function status(){$('#st').textContent=V.length?V.length+' vnt. · '+new Date().toLocaleTimeString('lt',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Nepavyko gauti duomenų…'}
+let VA=[],VM=[],VR=[];
+function parseM(j){const now=Date.now();return j.map(o=>{let ms=Date.parse(String(o.event_at).replace(' ','T')+'Z'),age=(now-ms)/1000;if(age<-3600){ms-=72e5;age=(now-ms)/1000}if(!(age<1800))return null;
+ const q=new Date(ms).toLocaleTimeString('sv',{timeZone:'Europe/Vilnius'}).split(':');
+ return{t:'M',r:String(o.displayLineNumber||''),n:String(o.vehicle_id),x:+o.longitude,y:+o.latitude,s:null,a:Math.round(+o.angle||0),d:null,k:'',h:o.displayDirection||'',g:String(o.trip_id||''),w:+q[0]*3600+ +q[1]*60+ +q[2],age}}).filter(v=>v&&v.x&&v.y)}
+function parseR(t){return t.trim().split(/\r?\n/).map(l=>{const c=l.split(',');if(c.length<7)return null;return{t:'R',r:c[1],n:c[6],x:c[2]/1e6,y:c[3]/1e6,s:+c[4],a:+c[5],d:null,k:'',h:'',g:'',w:0}}).filter(v=>v&&v.x&&v.y)}
+async function live(){
+ const [a,m,l]=await Promise.all([fetch('/api/gps').then(r=>r.ok?r.text():Promise.reject()).then(parse).catch(()=>VA),fetch('/api/intercity').then(r=>r.ok?r.json():Promise.reject()).then(parseM).catch(()=>VM),fetch('/api/lva').then(r=>r.ok?r.text():Promise.reject()).then(parseR).catch(()=>VR)]);
+ VA=a;VM=m;VR=l;V=VA.concat(VM,VR);status();draw();
+ const v=sel&&V.find(x=>key(x)==sel);if(v){if($('#vh'))$('#vh').innerHTML=vh(v);vstops();if(follow)map.panTo([v.y,v.x])}else if(rf&&$('#rv'))rvehs();else if(cur&&cur.id&&cur.tab=='next'&&!$('#p').classList.contains('h')&&$('#p .dep'))renderStop('next')}
+async function init(){try{ST=await api('/api/stops');ST.forEach((s,i)=>SX[s[0]]=i);RT=await api('/api/routes');draw()}catch(e){setTimeout(init,15000)}}
+map.on('moveend',draw);map.on('dragstart',()=>{follow=0});
+live();setInterval(live,10000);init();
+</script></body></html>
